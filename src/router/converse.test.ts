@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { NUDGE_AFTER, OUTSIDE, handleChatAsk, isFollowUp, readMisses } from "./chat"
-import { openSystem, pastMessages, readBlocks, type OpenClient, type PastTurn } from "./converse"
+import { nowLine, openSystem, pastMessages, readBlocks, wholeSentences, type OpenClient, type PastTurn } from "./converse"
 import { MemoryStore } from "./store"
 
 const FAVOURITES: PastTurn = { q: "Who are your favorite designers or studios?", a: "Rem Koolhaas, SANAA, Zaha Hadid Architects, Le Corbusier, Valerio Olgiati, Tadao Ando, Chris Precht, Bjarke Ingels, and more.", source: "site" }
@@ -137,4 +137,16 @@ test("a loosely worded Q&A question gets the authored answer by key, and is kept
   assert.ok("answer" in reply.body)
   assert.match(reply.body.answer, /^Rem Koolhaas, SANAA/)
   assert.deepEqual((await readMisses(store)).map((miss) => miss.how), ["qa-fuzzy:favorite-studios"])
+})
+
+test("the open model is told the current time, so a time question gets a real answer", () => {
+  const now = new Date("2026-12-03T20:15:00Z")
+  assert.match(nowLine(now), /2026-12-03 20:15 UTC, Thursday/)
+  assert.ok(openSystem(now).includes(nowLine(now)))
+})
+
+test("an answer cut off by the token limit ends on its last full sentence", () => {
+  assert.equal(wholeSentences("California is on Pacific Time. It is 12:15 PM. One snapshot showed"), "California is on Pacific Time. It is 12:15 PM.")
+  assert.equal(wholeSentences("A whole answer."), "A whole answer.")
+  assert.equal(wholeSentences("No full sentence at all"), "")
 })

@@ -35,7 +35,19 @@ export function pastMessages(history: PastTurn[]): { role: "user" | "assistant";
   ])
 }
 
-export function openSystem(): string {
+/** The words up to the last full sentence, for an answer the token limit cut off. */
+export function wholeSentences(text: string): string {
+  const end = Math.max(text.lastIndexOf(". "), text.lastIndexOf("! "), text.lastIndexOf("? "))
+  if (/[.!?]["')\]]?$/.test(text)) return text
+  return end > 0 ? text.slice(0, end + 1) : ""
+}
+
+/** The model has no clock, and a search can't say what time it is now: it is told the moment it is asked. */
+export function nowLine(now: Date): string {
+  return `Right now it is ${now.toISOString().slice(0, 16).replace("T", " ")} UTC, ${now.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}. For the current time or date anywhere, work it out from this and the place's time zone; never search for it.`
+}
+
+export function openSystem(now: Date = new Date()): string {
   return [
     "You are the conversation on Tyler Jackson's design portfolio. A visitor is talking with the site. Most of the site's answers are written by hand; you take the questions they don't cover, so the conversation never dead-ends.",
     "Read the conversation so far. Resolve \"this person\", \"that one\", \"it\" or \"what kind\" against the last answers. If the visitor asks who or what something is, answer about that thing.",
@@ -47,6 +59,7 @@ export function openSystem(): string {
     "About Tyler, write with no subject: never \"I\", \"he\", \"we\", \"Tyler\" or \"Tyler's\" (write \"the list\", \"the site\", \"the work\"). Lead with the fact (\"Studied Architecture at Virginia Tech.\"). The title is \"designer\", never \"architect\". Other people and things are written about normally.",
     "Facts about Tyler come only from the site facts below. Never guess or invent anything about Tyler: a preference, a detail, a date. If the site doesn't say, say the site doesn't say, then give the general answer if there is one. Example: asked which soy sauce bottle, the site only says a soy sauce bottle with air in one side and sauce out the other; describe the well-known design that matches, and say the site doesn't name one.",
     "Where he is from and where he is located are different. From: \"From Miami.\" Located: \"Based in Miami.\" Never answer \"where is he from\" with \"Based in Miami.\" The right-now answer, with the time, is only for where he is right now or what time it is for him.",
+    nowLine(now),
     "Site facts:",
     indexText(),
     "Answers the site gives word for word:",
@@ -91,7 +104,9 @@ const claude: OpenClient = async ({ system, messages }, onStatus) => {
   const message = await stream.finalMessage()
   const searches = message.usage?.server_tool_use?.web_search_requests ?? 0
   await recordSpend(costUsd(message.usage?.input_tokens ?? 0, message.usage?.output_tokens ?? 0, model, searches)).catch(() => undefined)
-  return readBlocks(message.content as Block[])
+  const read = readBlocks(message.content as Block[])
+  // Cut off by the token limit: end on the last full sentence rather than mid-word.
+  return message.stop_reason === "max_tokens" ? { ...read, text: wholeSentences(read.text) } : read
 }
 
 // Hidden projects, by name.

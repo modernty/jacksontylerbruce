@@ -11,7 +11,7 @@ export const ASK_TIMEOUT_MS = 12000
 export const DEFAULT_MODEL = "claude-sonnet-5-5"
 /** General questions and web search. */
 export const GENERAL_MODEL = "claude-haiku-5-5"
-export const GENERAL_MAX_TOKENS = 700
+export const GENERAL_MAX_TOKENS = 1000
 export const GENERAL_TIMEOUT_MS = 25000
 export const MAX_SEARCHES = 2
 /** USD per million tokens, input and output, by model family. */
